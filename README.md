@@ -48,6 +48,9 @@ docker exec -it <CONTAINER> psql -h <CONTAINER_IP> -p <PORT> -U <USERNAME> <DB_N
 # Default MySQL port is 3306
 docker exec -it <CONTAINER> mysql -u <USERNAME> -p
 
+# Default Redis port is 6379
+docker exec -it <CONTAINER> redis-cli
+
 # Default Keycloak port is 8080
 open http://localhost:8080
 ```
