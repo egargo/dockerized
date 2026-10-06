@@ -69,6 +69,30 @@ services:
         volumes:
             - egargo-redis-data:/root/redis
 
+    ollama:
+        image: ollama/ollama:latest
+        container_name: egargo.ollama
+        restart: always
+        devices:
+            - /dev/accel/accel0:/dev/accel/accel0
+        ports:
+            - 11434:11434
+        volumes:
+            - egargo-ollama-data:/root/.ollama
+
+    openwebui:
+        image: ghcr.io/open-webui/open-webui:main
+        container_name: egargo.openwebui
+        restart: always
+        ports:
+            - 3000:8080
+        environment:
+            OLLAMA_BASE_URL: http://ollama:11434
+        depends_on:
+            - ollama
+        volumes:
+            - egargo-openwebui-data:/app/backend/data
+
     # kafka:
     #     image: apache/kafka
     #     container_name: egargo.kafka
@@ -110,4 +134,6 @@ volumes:
     egargo-postgres-data:
     egargo-redis-data:
     egargo-keycloak-data:
+    egargo-ollama-data:
+    egargo-openwebui-data:
     # egarg-kafka-data:
