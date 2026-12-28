@@ -2,7 +2,7 @@ services:
     keycloak:
         image: quay.io/keycloak/keycloak
         container_name: egargo.keycloak
-        restart: always
+        restart: no
         environment:
             KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN_USER}
             KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
@@ -15,7 +15,7 @@ services:
     mysql:
         image: mysql
         container_name: egargo.mysql
-        restart: always
+        restart: no
         environment:
             MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
             MYSQL_USER: ${MYSQL_USER}
@@ -30,7 +30,7 @@ services:
     mysql5:
         image: mysql:5
         container_name: egargo.mysql5
-        # restart: always
+        restart: no
         environment:
             MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
             MYSQL_USER: ${MYSQL_USER}
@@ -47,7 +47,7 @@ services:
     postgres:
         image: postgres
         container_name: egargo.postgres
-        restart: always
+        restart: no
         environment:
             POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
         command: postgres -c 'max_connections=1000'
@@ -59,7 +59,7 @@ services:
     redis:
         image: redis
         container_name: egargo.redis
-        restart: always
+        restart: no
         environment:
             REDIS_PASSWORD: ${REDIS_PASSWORD}
             REDIS_PORT: 6379
@@ -72,7 +72,7 @@ services:
     ollama:
         image: ollama/ollama:latest
         container_name: egargo.ollama
-        restart: always
+        restart: no
         devices:
             - /dev/accel/accel0:/dev/accel/accel0
         ports:
@@ -83,7 +83,7 @@ services:
     openwebui:
         image: ghcr.io/open-webui/open-webui:main
         container_name: egargo.openwebui
-        restart: always
+        restart: no
         ports:
             - 3000:8080
         environment:
@@ -154,7 +154,7 @@ services:
     # adminer:
     #     image: adminer
     #     container_name: egargo.adminer
-    #     restart: always
+    #     restart: no
     #     environment:
     #         ADMINER_DESIGN: nette
     #     ports:
