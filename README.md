@@ -2,6 +2,10 @@
 
 Everything Dockerized
 
+> [!WARNING]
+> This repository contains templates on how to setup different Docker services
+> and should not be taken as a complete and production grade configuration.
+
 
 ## Contents
 
@@ -76,6 +80,11 @@ open http://localhost:8080
 |            | Port: `5432`                                                           |
 |            | Username: `postgres`                                                   |
 |            | Password: `<POSTGRES_PASSWORD>`                                        |
+
+| Services   | Service Login                                                          |
+|------------|------------------------------------------------------------------------|
+| Proxmox    | Username: `root`                                                       |
+|            | Password `<PROXMOX_PASSWORD>`                                          |
 |            |                                                                        |
 |            |                                                                        |
 | Keycloak   | Username: `<KEYCLOAK_ADMIN_USER>`                                      |
