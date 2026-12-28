@@ -1,174 +1,176 @@
 services:
-    keycloak:
-        image: quay.io/keycloak/keycloak
-        container_name: egargo.keycloak
-        restart: no
-        environment:
-            KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN_USER}
-            KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
-        command: start-dev
-        ports:
-            - 8080:8080
-        volumes:
-            -  egargo-keycloak-data:/opt/jboss/keycloak/standalone/data/
+  keycloak:
+    image: quay.io/keycloak/keycloak
+    container_name: egargo.keycloak
+    restart: no
+    environment:
+      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN_USER}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+    command: start-dev
+    ports:
+      - 8080:8080
+    volumes:
+      - egargo-keycloak-data:/opt/jboss/keycloak/standalone/data/
 
-    mysql:
-        image: mysql
-        container_name: egargo.mysql
-        restart: no
-        environment:
-            MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
-            MYSQL_USER: ${MYSQL_USER}
-            MYSQL_PASSWORD: ${MYSQL_PASSWORD}
-            MYSQL_DATABASE: ${MYSQL_DATABASE}
-            TZ: Asia/Manila
-        ports:
-            - 3306:3306
-        volumes:
-            - egargo-mysql-data:/var/lib/mysql
+  mysql:
+    image: mysql
+    container_name: egargo.mysql
+    restart: no
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      TZ: Asia/Manila
+    ports:
+      - 3306:3306
+    volumes:
+      - egargo-mysql-data:/var/lib/mysql
 
-    mysql5:
-        image: mysql:5
-        container_name: egargo.mysql5
-        restart: no
-        environment:
-            MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
-            MYSQL_USER: ${MYSQL_USER}
-            MYSQL_PASSWORD: ${MYSQL_PASSWORD}
-            MYSQL_DATABASE: ${MYSQL_DATABASE}
-            TZ: Asia/Manila
-        ports:
-            - 3303:3306
-        expose:
-            - 3303
-        volumes:
-            - egargo-mysql5-data:/var/lib/mysql
+  mysql5:
+    image: mysql:5
+    container_name: egargo.mysql5
+    restart: no
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      TZ: Asia/Manila
+    ports:
+      - 3303:3306
+    expose:
+      - 3303
+    volumes:
+      - egargo-mysql5-data:/var/lib/mysql
 
-    postgres:
-        image: postgres
-        container_name: egargo.postgres
-        restart: no
-        environment:
-            POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-        command: postgres -c 'max_connections=1000'
-        ports:
-            - 5432:5432
-        volumes:
-            - egargo-postgres-data:/var/lib/postgresql
+  postgres:
+    image: postgres
+    container_name: egargo.postgres
+    restart: no
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    command: postgres -c 'max_connections=1000'
+    ports:
+      - 5432:5432
+    volumes:
+      - egargo-postgres-data:/var/lib/postgresql
 
-    redis:
-        image: redis
-        container_name: egargo.redis
-        restart: no
-        environment:
-            REDIS_PASSWORD: ${REDIS_PASSWORD}
-            REDIS_PORT: 6379
-            REDIS_DATABASES: 16
-        ports:
-            - 6379:6379
-        volumes:
-            - egargo-redis-data:/root/redis
+  redis:
+    image: redis
+    container_name: egargo.redis
+    restart: no
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      REDIS_PORT: 6379
+      REDIS_DATABASES: 16
+    ports:
+      - 6379:6379
+    volumes:
+      - egargo-redis-data:/root/redis
 
-    ollama:
-        image: ollama/ollama:latest
-        container_name: egargo.ollama
-        restart: no
-        devices:
-            - /dev/accel/accel0:/dev/accel/accel0
-        ports:
-            - 11434:11434
-        volumes:
-            - egargo-ollama-data:/root/.ollama
+  ollama:
+    image: ollama/ollama:latest
+    container_name: egargo.ollama
+    restart: no
+    devices:
+      - /dev/dri:/dev/dri
+    environment:
+      OLLAMA_VULKAN: "1"
+    ports:
+      - 11434:11434
+    volumes:
+      - egargo-ollama-data:/root/.ollama
 
-    openwebui:
-        image: ghcr.io/open-webui/open-webui:main
-        container_name: egargo.openwebui
-        restart: no
-        ports:
-            - 3000:8080
-        environment:
-            OLLAMA_BASE_URL: http://ollama:11434
-        depends_on:
-            - ollama
-        volumes:
-            - egargo-openwebui-data:/app/backend/data
+  openwebui:
+    image: ghcr.io/open-webui/open-webui:main
+    container_name: egargo.openwebui
+    restart: no
+    ports:
+      - 3000:8080
+    environment:
+      OLLAMA_BASE_URL: http://ollama:11434
+    depends_on:
+      - ollama
+    volumes:
+      - egargo-openwebui-data:/app/backend/data
 
-    proxmox:
-        hostname: pve
-        image: dockurr/proxmox
-        container_name: egargo.proxmox
-        environment:
-            PASSWORD: ${PROXMOX_PASSWORD}
-            SSH: "${SSH:-N}"
-        ports:
-            - 8006:8006
-            - "${SSH_PORT:-2222}:22"
-        volumes:
-            - ./proxmox-data:/var/lib/vz
-            - ./proxmox-config:/var/lib/pve-cluster
-            - type: bind
-              source: "${SSH_AUTHORIZED_KEY:-/dev/null}"
-              target: /run/ssh-imports/authorized_keys.in
-              read_only: true
-              bind:
-                  create_host_path: false
-            - type: bind
-              source: "${SSH_PRIVATE_KEY_PATH:-/dev/null}"
-              target: /run/ssh-imports/id_ed25519.in
-              read_only: true
-              bind:
-                  create_host_path: false
-            - type: bind
-              source: "${SSH_PUBKEY_PATH:-/dev/null}"
-              target: /run/ssh-imports/id_ed25519.pub.in
-              read_only: true
-              bind:
-                  create_host_path: false
-        restart: no
-        privileged: true
-        stop_grace_period: 2m
+  proxmox:
+    hostname: pve
+    image: dockurr/proxmox
+    container_name: egargo.proxmox
+    environment:
+      PASSWORD: ${PROXMOX_PASSWORD}
+      SSH: "Y"
+    ports:
+      - 8006:8006
+      - "${SSH_PORT:-2222}:22"
+    volumes:
+      - ./proxmox-data:/var/lib/vz
+      - ./proxmox-config:/var/lib/pve-cluster
+      - type: bind
+        source: "${SSH_AUTHORIZED_KEY:-/dev/null}"
+        target: /run/ssh-imports/authorized_keys.in
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: "${SSH_PRIVATE_KEY_PATH:-/dev/null}"
+        target: /run/ssh-imports/id_ed25519.in
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: "${SSH_PUBKEY_PATH:-/dev/null}"
+        target: /run/ssh-imports/id_ed25519.pub.in
+        read_only: true
+        bind:
+          create_host_path: false
+    restart: no
+    privileged: true
+    stop_grace_period: 2m
 
-    # kafka:
-    #     image: apache/kafka
-    #     container_name: egargo.kafka
-    #     environment:
-    #         KAFKA_NODE_ID: 1
-    #         KAFKA_ADVERTISED_PORT: 9092
-    #         KAFKA_PROCESS_ROLES: broker,controller
-    #         # KAFKA_LISTENERS: PLAINTEXT://localhost:9092,CONTROLLER://localhost:9093
-    #         KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093
-    #         KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
-    #         KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
-    #         KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
-    #         KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
-    #         KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
-    #         KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
-    #         KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
-    #         KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
-    #         KAFKA_NUM_PARTITIONS: 3
-    #     ports:
-    #         - 9092:9092
-    #     volumes:
-    #         - egargo-kafka-data:/var/lib/kafka
+  # kafka:
+  #     image: apache/kafka
+  #     container_name: egargo.kafka
+  #     environment:
+  #         KAFKA_NODE_ID: 1
+  #         KAFKA_ADVERTISED_PORT: 9092
+  #         KAFKA_PROCESS_ROLES: broker,controller
+  #         # KAFKA_LISTENERS: PLAINTEXT://localhost:9092,CONTROLLER://localhost:9093
+  #         KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093
+  #         KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+  #         KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+  #         KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+  #         KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+  #         KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+  #         KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+  #         KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+  #         KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+  #         KAFKA_NUM_PARTITIONS: 3
+  #     ports:
+  #         - 9092:9092
+  #     volumes:
+  #         - egargo-kafka-data:/var/lib/kafka
 
-    # adminer:
-    #     image: adminer
-    #     container_name: egargo.adminer
-    #     restart: no
-    #     environment:
-    #         ADMINER_DESIGN: nette
-    #     ports:
-    #         - 8080:8080
-    #     depends_on:
-    #         - mysql
-    #         - postgres
+  # adminer:
+  #     image: adminer
+  #     container_name: egargo.adminer
+  #     restart: no
+  #     environment:
+  #         ADMINER_DESIGN: nette
+  #     ports:
+  #         - 8080:8080
+  #     depends_on:
+  #         - mysql
+  #         - postgres
 
 volumes:
-    egargo-mysql-data:
-    egargo-mysql5-data:
-    egargo-postgres-data:
-    egargo-redis-data:
-    egargo-keycloak-data:
-    egargo-ollama-data:
-    egargo-openwebui-data:
-    # egarg-kafka-data:
+  egargo-mysql-data:
+  egargo-mysql5-data:
+  egargo-postgres-data:
+  egargo-redis-data:
+  egargo-keycloak-data:
+  egargo-ollama-data:
+  egargo-openwebui-data:
+  # egarg-kafka-data:
