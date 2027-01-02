@@ -1,20 +1,49 @@
 services:
-  keycloak:
-    image: quay.io/keycloak/keycloak
-    container_name: egargo.keycloak
+  # NOTE: AI/LLMs
+  ollama:
+    image: ollama/ollama:latest
+    container_name: dockerized.ollama
     restart: no
+    devices:
+      - /dev/dri:/dev/dri
+    environment:
+      OLLAMA_VULKAN: "1"
+    ports:
+      - 11434:11434
+    volumes:
+      - dockerized-ollama-data:/root/.ollama
+
+  openwebui:
+    image: ghcr.io/open-webui/open-webui:main
+    container_name: dockerized.openwebui
+    restart: no
+    ports:
+      - 3000:8080
+    environment:
+      OLLAMA_BASE_URL: http://ollama:11434
+    volumes:
+      - dockerized-openwebui-data:/app/backend/data
+    depends_on:
+      - ollama
+
+  # NOTE: Auth
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8
+    container_name: dockerized.keycloak
+    restart: no
+    command: start-dev
     environment:
       KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN_USER}
       KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
-    command: start-dev
     ports:
       - 8080:8080
     volumes:
-      - egargo-keycloak-data:/opt/jboss/keycloak/standalone/data/
+      - dockerized-keycloak-data:/opt/jboss/keycloak/standalone/data/
 
+  # NOTE: Databases
   mysql:
-    image: mysql
-    container_name: egargo.mysql
+    image: mysql:26.10.0.1
+    container_name: dockerized.mysql
     restart: no
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
@@ -25,41 +54,27 @@ services:
     ports:
       - 3306:3306
     volumes:
-      - egargo-mysql-data:/var/lib/mysql
-
-  mysql5:
-    image: mysql:5
-    container_name: egargo.mysql5
-    restart: no
-    environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
-      MYSQL_USER: ${MYSQL_USER}
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
-      MYSQL_DATABASE: ${MYSQL_DATABASE}
-      TZ: Asia/Manila
-    ports:
-      - 3303:3306
-    expose:
-      - 3303
-    volumes:
-      - egargo-mysql5-data:/var/lib/mysql
+      - dockerized-mysql-data:/var/lib/mysql
 
   postgres:
-    image: postgres
-    container_name: egargo.postgres
+    image: postgres:19.0-alpine3.25
+    container_name: dockerized.postgres
     restart: no
-    environment:
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     command: postgres -c 'max_connections=1000'
+    environment:
+      POSTGRES_USER: ${POSTGRES_USERNAME}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      TZ: ${TZ}
     ports:
       - 5432:5432
     volumes:
-      - egargo-postgres-data:/var/lib/postgresql
+      - dockerized-postgres-data:/var/lib/postgresql
 
   redis:
-    image: redis
-    container_name: egargo.redis
+    image: redis:8.12.2-alpine3.23
+    container_name: dockerized.redis
     restart: no
+    command: redis-server --requirepass "${REDIS_PASSWORD}"
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD}
       REDIS_PORT: 6379
@@ -67,38 +82,51 @@ services:
     ports:
       - 6379:6379
     volumes:
-      - egargo-redis-data:/root/redis
+      - dockerized-redis-data:/root/redis
 
-  ollama:
-    image: ollama/ollama:latest
-    container_name: egargo.ollama
-    restart: no
-    devices:
-      - /dev/dri:/dev/dri
+  # NOTE: Message/Streaming
+  kafka:
+    image: apache/kafka:4.4.0
+    container_name: dockerized.kafka
     environment:
-      OLLAMA_VULKAN: "1"
+      KAFKA_NODE_ID: 1
+      KAFKA_ADVERTISED_PORT: 9092
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://localhost:9092,CONTROLLER://localhost:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_NUM_PARTITIONS: 3
     ports:
-      - 11434:11434
+      - 9092:9092
     volumes:
-      - egargo-ollama-data:/root/.ollama
+      - dockerized-kafka-data:/var/lib/kafka
 
-  openwebui:
-    image: ghcr.io/open-webui/open-webui:main
-    container_name: egargo.openwebui
-    restart: no
-    ports:
-      - 3000:8080
+  rabbitmq:
+    image: rabbitmq:4.4.2-alpine
+    container_name: dockerized.rabbitmq
     environment:
-      OLLAMA_BASE_URL: http://ollama:11434
-    depends_on:
-      - ollama
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+    ports:
+      - 15672:15672
+      - 5672:5672
     volumes:
-      - egargo-openwebui-data:/app/backend/data
+      - dockerized-rabbitmq-data:/var/lib/rabbitmq
 
+  # NOTE: Virtualization
   proxmox:
+    image: dockurr/proxmox:9
+    container_name: dockerized.proxmox
+    restart: no
+    privileged: true
+    stop_grace_period: 2m
     hostname: pve
-    image: dockurr/proxmox
-    container_name: egargo.proxmox
     environment:
       PASSWORD: ${PROXMOX_PASSWORD}
       SSH: "Y"
@@ -126,51 +154,30 @@ services:
         read_only: true
         bind:
           create_host_path: false
-    restart: no
-    privileged: true
-    stop_grace_period: 2m
 
-  # kafka:
-  #     image: apache/kafka
-  #     container_name: egargo.kafka
-  #     environment:
-  #         KAFKA_NODE_ID: 1
-  #         KAFKA_ADVERTISED_PORT: 9092
-  #         KAFKA_PROCESS_ROLES: broker,controller
-  #         # KAFKA_LISTENERS: PLAINTEXT://localhost:9092,CONTROLLER://localhost:9093
-  #         KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093
-  #         KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
-  #         KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
-  #         KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
-  #         KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
-  #         KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
-  #         KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
-  #         KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
-  #         KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
-  #         KAFKA_NUM_PARTITIONS: 3
-  #     ports:
-  #         - 9092:9092
-  #     volumes:
-  #         - egargo-kafka-data:/var/lib/kafka
-
-  # adminer:
-  #     image: adminer
-  #     container_name: egargo.adminer
-  #     restart: no
-  #     environment:
-  #         ADMINER_DESIGN: nette
-  #     ports:
-  #         - 8080:8080
-  #     depends_on:
-  #         - mysql
-  #         - postgres
+  # NOTE: Web applications
+  wordpress:
+    image: wordpress:7.2.0-php8.2-apache
+    container_name: dockerized.wordpress
+    environment:
+      WORDPRESS_DB_HOST: ${WORDPRESS_DB_HOST}
+      WORDPRESS_DB_USER: ${WORDPRESS_DB_USER}
+      WORDPRESS_DB_PASSWORD: ${WORDPRESS_DB_NAME}
+      WORDPRESS_DB_NAME: ${WORDPRESS_DB_NAME}
+    ports:
+      - 8080:8080
+    volumes:
+      - dockerized-wordpress-data:/var/www/html
+    depends_on:
+      - mysql
 
 volumes:
-  egargo-mysql-data:
-  egargo-mysql5-data:
-  egargo-postgres-data:
-  egargo-redis-data:
-  egargo-keycloak-data:
-  egargo-ollama-data:
-  egargo-openwebui-data:
-  # egarg-kafka-data:
+  dockerized-ollama-data:
+  dockerized-openwebui-data:
+  dockerized-keycloak-data:
+  dockerized-postgres-data:
+  dockerized-mysql-data:
+  dockerized-redis-data:
+  dockerized-kafka-data:
+  dockerized-rabbitmq-data:
+  dockerized-wordpress-data:
